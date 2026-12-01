@@ -93,7 +93,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: music-browser-${{ github.sha }}
-          path: ${{ runner.temp }}/music-browser
+          # The separate cache-road-review artifact retains the driving evidence.
+          # Keep its files out of this aggregate to avoid storing them twice.
+          path: |
+            ${{ runner.temp }}/music-browser
+            !${{ runner.temp }}/music-browser/cache-road/**
           if-no-files-found: ignore
       - name: Upload Cache Road driving review
         if: always()
