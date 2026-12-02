@@ -124,6 +124,9 @@ async function main() {
   for(const [width,height] of [[1280,720],[960,720]]){
     await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
     await send('Page.navigate',{url:origin});
+    // Fullscreen needs the controlled tab to be active, not only its input widget.
+    await send('Page.bringToFront');
+    await until('document.hasFocus()','active settings page');
     await until('document.readyState==="complete" && !!window.inputManager && !!window.fullscreenManager','title ready');
     await press('o','KeyO');
     await until('BARCODE.PauseMenu.titleOpen','keyboard open');
@@ -148,9 +151,12 @@ async function main() {
     assert(await evaluate('browserCheck.starts===0 && browserCheck.resumes===0'),'settings do not start gameplay or resume audio');
     // Simulated device, real frontend poll/debounce/routing.
     await evaluate(`browserCheck.pad={id:'Xbox Controller',index:0,connected:true,mapping:'standard',axes:[0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))}`);
-    await delay(80);await evaluate('browserCheck.pad.buttons[2]={pressed:true,value:1}');
+    await until('BARCODE.GamepadUI.connected && BARCODE.GamepadUI.owner === "title" && BARCODE.GamepadUI.previous.b2 === false','controller neutral at title');
+    await evaluate('browserCheck.pad.buttons[2]={pressed:true,value:1}');
     await until('BARCODE.PauseMenu.titleOpen','controller opens settings');
-    await evaluate('browserCheck.pad.buttons[2]={pressed:false,value:0}');await delay(80);
+    await evaluate('browserCheck.pad.buttons[2]={pressed:false,value:0}');
+    // Let the real frontend poll observe the released opener in its new owner.
+    await until('BARCODE.GamepadUI.owner === "pause" && BARCODE.GamepadUI.previous.b2 === false && !BARCODE.GamepadUI.blocked.has("b2") && BARCODE.GamepadUI.previous.b1 === false','controller neutral in settings');
     await evaluate('browserCheck.pad.buttons[1]={pressed:true,value:1}');await until('!BARCODE.PauseMenu.titleOpen','controller back');
     await evaluate('browserCheck.pad=null');
     assert.equal(await evaluate('document.querySelectorAll("#titleSettingsCanvas").length'),1,'one reused surface');
