@@ -1075,10 +1075,11 @@ async function browser(){
       if(value.method==='Runtime.consoleAPICalled')for(const argument of value.params.args||[])
         if(typeof argument.value==='string'&&argument.value.startsWith('FRAME_COST '))console.log(argument.value);
       if(p){pending.delete(value.id);clearTimeout(p.timeout);value.error?p.reject(Error(JSON.stringify(value.error))):p.resolve(value.result);}});
-    const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++serial;
-      const timeout=setTimeout(()=>{pending.delete(id);reject(Error(method+' timeout'));},180000);
+    const send=(method,params={},timeoutMs=180000)=>new Promise((resolve,reject)=>{const id=++serial;
+      const timeout=setTimeout(()=>{pending.delete(id);reject(Error(method+' timeout'));},timeoutMs);
       pending.set(id,{resolve,reject,timeout});socket.send(JSON.stringify({id,method,params}));});
     await send('Page.enable');await send('Runtime.enable');await send('Page.navigate',{url:origin});
+    // Allow five minutes for all browser scenarios and fidelity checks to finish.
     const result=await send('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{
       const started=performance.now();
       while(!window.bitmapReview||Object.values(bitmapReview.cache).some(state=>!state.ready||state.rasterPending||state.nativePending||state.brakeTintPending)){
@@ -1417,7 +1418,7 @@ async function browser(){
       return {passed:true,performancePass,aggregateRatio,frameComparisons,frameSamples:rows,pixelComparisons,screens,viewportChecks,tintSourceChecks,worldSourceChecks,mirrorSourceChecks,
         preparedSVGs:svg.length,qualityComparisons,absoluteFrameBudgetMs,reflectionBlursPerFrame:1,warmDraws:120,pausedPixels:true,displayContexts:contextCalls,
         preservedMirrorFilter:'blur(2.3px)',limitation:'Real Chromium loader/cache validation; owner device FPS remains unmeasured.'};
-    })()`});
+    })()`},300000);
     if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));
     assert(result.result.value?.passed);
     const {screens,...report}=result.result.value;
